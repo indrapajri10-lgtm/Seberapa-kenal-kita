@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#f43f5e" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <title>Seberapa Kenal Kita? — Game Tebak-Tebakan Romantis</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background: radial-gradient(circle at 20% 20%, #ffe4e6 0%, #fff1f2 45%, #fef3c7 100%);
+      min-height: 100dvh;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .font-serif-romantic { font-family: 'Playfair Display', Georgia, serif; }
+    .glass-card {
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.92);
+      box-shadow: 0 20px 45px -15px rgba(225, 29, 72, 0.14);
+    }
+    .screen { display: none; }
+    .screen.active { display: flex; }
+  </style>
+</head>
+<body class="text-rose-950 flex flex-col items-center justify-center p-4 sm:p-6">
+  <main class="w-full max-w-md flex flex-col gap-4">
+    <section id="screen-home" class="screen active flex-col items-center text-center">
+      <div class="glass-card w-full rounded-[2rem] p-6 flex flex-col items-center relative">
+        <div class="w-full flex items-center justify-between mb-3 relative">
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-100 text-rose-600 text-xs font-semibold">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Edisi Khusus Pasangan
+          </span>
+          <button type="button" onclick="toggleMenu(event)" class="p-2 rounded-full bg-white border border-rose-200 text-rose-700" aria-label="Menu">
+            <i data-lucide="more-vertical" class="w-4 h-4"></i>
+          </button>
+          <div id="menu-dropdown" class="hidden absolute right-0 top-11 z-30 w-60 rounded-2xl bg-white border border-rose-200 shadow-xl p-2 text-left flex flex-col gap-1">
+            <button type="button" id="install-pwa-btn" onclick="triggerInstall()" class="w-full px-3 py-2 rounded-xl hover:bg-rose-50 text-xs font-semibold text-rose-800 flex items-center gap-2">
+              <i data-lucide="download" class="w-4 h-4 text-rose-500"></i>
+              <span>Install App (PWA)</span>
+            </button>
+            <button type="button" onclick="downloadHtmlCopy()" class="w-full px-3 py-2 rounded-xl hover:bg-rose-50 text-xs font-semibold text-rose-800 flex items-center gap-2">
+              <i data-lucide="file-down" class="w-4 h-4 text-rose-500"></i>
+              <span>Download HTML Offline</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="w-20 h-20 rounded-full bg-gradient-to-br from-rose-400 via-pink-500 to-amber-400 flex items-center justify-center shadow-lg mb-3 overflow-hidden">
+          <img src="./icon-192.png" alt="Logo" class="w-full h-full object-cover" />
+        </div>
+        <h1 class="font-serif-romantic text-3xl font-bold text-rose-950">Seberapa Kenal Kita?</h1>
+        <p class="text-sm text-rose-700/80 mt-2">Paket PWA siap di-host di GitHub Pages, Netlify, atau Vercel agar bisa di-install penuh di Android & iPhone.</p>
+
+        <button type="button" onclick="startQuiz()" class="w-full mt-5 py-3.5 rounded-2xl bg-gradient-to-r from-rose-500 to-pink-500 text-white font-semibold shadow-lg">
+          Mulai Main
+        </button>
+      </div>
+    </section>
+
+    <section id="screen-game" class="screen flex-col gap-3">
+      <div class="glass-card rounded-[2rem] p-6 flex flex-col gap-4">
+        <div class="flex items-center justify-between text-xs font-bold text-rose-600">
+          <span id="q-counter">Soal 1/3</span>
+          <span id="q-score">Skor: 0</span>
+        </div>
+        <h2 id="q-text" class="font-serif-romantic text-xl font-bold text-rose-950"></h2>
+        <div id="q-options" class="flex flex-col gap-2"></div>
+        <div id="q-feedback" class="hidden p-3 rounded-xl text-xs font-semibold"></div>
+        <button type="button" onclick="showHome()" class="py-2.5 rounded-xl bg-rose-100 text-rose-800 text-xs font-semibold">Kembali ke Beranda</button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const QUESTIONS = [
+      { q: 'Kapan tanggal jadian kita?', opts: ['14 Februari', '1 Januari', '17 Agustus'], ans: '14 Februari' },
+      { q: 'Apa panggilan sayang favorit kita?', opts: ['Sayang', 'Bro', 'Kak'], ans: 'Sayang' },
+      { q: 'Destinasi liburan impian berdua?', opts: ['Pantai', 'Kantor', 'Bank'], ans: 'Pantai' }
+    ];
+    let idx = 0, score = 0, locked = false, deferredPrompt = null;
+
+    function toggleMenu(e) {
+      e.stopPropagation();
+      document.getElementById('menu-dropdown').classList.toggle('hidden');
+    }
+    document.addEventListener('click', () => document.getElementById('menu-dropdown')?.classList.add('hidden'));
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+    });
+
+    async function triggerInstall() {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        await deferredPrompt.userChoice;
+        deferredPrompt = null;
+      } else {
+        alert('Buka halaman ini lewat HTTPS (GitHub Pages/Netlify/Vercel) lalu pilih "Tambahkan ke Layar Utama" di browser.');
+      }
+    }
+
+    function downloadHtmlCopy() {
+      const blob = new Blob([document.documentElement.outerHTML], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'seberapa-kenal-kita.html';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function showHome() {
+      document.getElementById('screen-game').classList.remove('active');
+      document.getElementById('screen-home').classList.add('active');
+    }
+
+    function startQuiz() {
+      idx = 0; score = 0; locked = false;
+      document.getElementById('screen-home').classList.remove('active');
+      document.getElementById('screen-game').classList.add('active');
+      renderQ();
+    }
+
+    function renderQ() {
+      locked = false;
+      const item = QUESTIONS[idx];
+      document.getElementById('q-counter').textContent = `Soal ${idx + 1}/${QUESTIONS.length}`;
+      document.getElementById('q-score').textContent = `Skor: ${score}`;
+      document.getElementById('q-text').textContent = item.q;
+      const fb = document.getElementById('q-feedback');
+      fb.classList.add('hidden');
+      const box = document.getElementById('q-options');
+      box.innerHTML = '';
+      item.opts.forEach((opt) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'w-full text-left px-4 py-3 rounded-xl bg-white border border-rose-200 text-sm font-semibold text-rose-900 hover:bg-rose-50';
+        btn.textContent = opt;
+        btn.onclick = () => checkAns(opt);
+        box.appendChild(btn);
+      });
+    }
+
+    function checkAns(opt) {
+      if (locked) return;
+      locked = true;
+      const item = QUESTIONS[idx];
+      const fb = document.getElementById('q-feedback');
+      fb.classList.remove('hidden', 'bg-emerald-50', 'text-emerald-800', 'bg-rose-50', 'text-rose-800');
+      if (opt === item.ans) {
+        score += 10;
+        fb.classList.add('bg-emerald-50', 'text-emerald-800');
+        fb.textContent = 'Benar! +10 poin. Lanjut ke soal berikutnya...';
+      } else {
+        fb.classList.add('bg-rose-50', 'text-rose-800');
+        fb.textContent = `Jawaban benar: ${item.ans}. Lanjut ke soal berikutnya...`;
+      }
+      document.getElementById('q-score').textContent = `Skor: ${score}`;
+      setTimeout(() => {
+        if (idx + 1 < QUESTIONS.length) {
+          idx++;
+          renderQ();
+        } else {
+          fb.textContent = `Selesai! Skor akhir kamu: ${score}/${QUESTIONS.length * 10}.`;
+        }
+      }, 1500);
+    }
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+    lucide.createIcons();
+  </script>
+</body>
+</html>
